@@ -1,8 +1,13 @@
+import { lazy, Suspense, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Button } from '../components/ui/Button.jsx';
 import { Card } from '../components/ui/Card.jsx';
 import { useUsers } from '../hooks/useUsers.js';
 import { useUiStore } from '../store/ui.js';
+
+// Heavy, non-route widget: chart.js and its scales only load when the user
+// asks to see the chart.
+const UserChart = lazy(() => import('../components/UserChart.jsx'));
 
 export default function Users() {
   const { data: users, isPending, isError, error, refetch, isFetching } = useUsers();
@@ -10,6 +15,7 @@ export default function Users() {
   const search = useUiStore((state) => state.search);
   const setView = useUiStore((state) => state.setView);
   const setSearch = useUiStore((state) => state.setSearch);
+  const [showChart, setShowChart] = useState(false);
 
   if (isPending) return <p role="status">Loading users…</p>;
   if (isError) return <p role="alert">Failed: {error.message} <Button onClick={refetch}>Retry</Button></p>;
@@ -40,8 +46,22 @@ export default function Users() {
           <Button type="button" variant={view === 'list' ? 'primary' : 'ghost'} onClick={() => setView('list')}>
             List
           </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            aria-expanded={showChart}
+            onClick={() => setShowChart((value) => !value)}
+          >
+            {showChart ? 'Hide' : 'Show'} activity chart
+          </Button>
         </div>
       </div>
+
+      {showChart && (
+        <Suspense fallback={<p role="status">Loading chart…</p>}>
+          <UserChart users={filteredUsers} />
+        </Suspense>
+      )}
 
       {filteredUsers.length === 0 && <p role="status">No users match “{search}”.</p>}
       <ul className={view === 'grid' ? 'grid gap-4 sm:grid-cols-2 lg:grid-cols-3' : 'grid gap-3'}>
